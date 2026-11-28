@@ -52,6 +52,19 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .seg label+label{border-left:1px solid #CBD2DB}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg label.on{background:var(--red);color:#fff}
+.sech{grid-column:1/-1;border-top:1px solid var(--line);padding-top:12px;margin-top:2px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--navy)}
+.sech small{display:block;text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);font-size:11.5px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{border:1px solid #CBD2DB;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;background:#fff;min-height:38px;display:flex;align-items:center}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.chips label:focus-within{outline:2px solid var(--navy);outline-offset:2px}
+.chk{border:1px solid var(--line);border-radius:8px;background:#FBFCFD;padding:2px 12px}
+.chk .r{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chk .r:last-child{border-bottom:0}
+.chk .r>span{flex:1 1 240px;font-size:13px}
+.chk .seg label{padding:6px 12px;min-height:34px;font-size:12.5px}
+input.calc{background:var(--canvas);border-color:var(--line);font-weight:700}
 .lines{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#FBFCFD}
 .lrow{display:grid;gap:8px;align-items:end;padding:8px 0;border-bottom:1px solid var(--line)}
 .lrow .n{font-size:11px;font-weight:700;color:var(--muted);padding-bottom:11px;font-variant-numeric:tabular-nums}
@@ -109,17 +122,17 @@ pre.out{background:var(--canvas);border:1px solid var(--line);border-radius:7px;
 
   <form id="frm" novalidate>
     <section class="card">
-      <h2>Your investigation</h2>
-      <div class="desc">Answer every question marked <span style="color:#E4002B">*</span>. Keep answers factual: what happened, who was involved, what you checked.</div>
+      <h2 id="invTitle">Your investigation</h2>
+      <div class="desc" id="invDesc">Answer every question marked <span style="color:#E4002B">*</span>. Keep answers factual: what happened, who was involved, what you checked.</div>
       <div class="grid" id="questions"></div>
     </section>
 
     <section class="card">
       <h2>Declaration</h2>
-      <div class="desc">Completed by the RGM or the manager in charge.</div>
+      <div class="desc" id="declDesc">Completed by the RGM or the manager in charge.</div>
       <div class="grid" id="decl"></div>
       <div class="f full" id="f_confirm" style="margin-top:14px">
-        <label class="confirm"><input type="checkbox" id="confirm"><span>I confirm the information above is accurate and that I have checked the cash, paperwork and till reads myself.</span></label>
+        <label class="confirm"><input type="checkbox" id="confirm"><span id="confirmText">I confirm the information above is accurate and that I have checked the cash, paperwork and till reads myself.</span></label>
         <div class="err">Please tick to confirm.</div>
       </div>
       <div class="actions">
@@ -140,7 +153,7 @@ pre.out{background:var(--canvas);border:1px solid var(--line);border-radius:7px;
     </div>
   </section>
 
-  <div class="foot">K&amp;Z Holdings: store financial controls. Responses go to your Area Coach and Accounts.</div>
+  <div class="foot">K&amp;Z Holdings: store financial controls. Responses go to your Area Coach and Accounts. Form v3.</div>
 </div>
 
 <!-- KZ_CASE_START -->
@@ -161,28 +174,84 @@ var CONFIG = {
 var YN = ['Yes','No'];
 var REFUND_REASONS=['Wrong order keyed','Customer complaint','Product unavailable','Payment or card failure','Training error','Duplicate transaction','Unexplained','Other'];
 var VOID_REASONS=['Order changed by customer','Keying error','Training error','Payment failure','Test transaction','Unexplained','Other'];
+var YNA = ['Yes','No','N/A'];
+var VTYPES=['Cashier float','Cashier till','Safe','Deposit or banking','Forged notes','Hold-up','Burglary','Other'];
+var CASHIER=['Cashier float','Cashier till'];
 var TYPES = {
   cash:{name:'Cash short / over',q:[
+    {id:'h_type',type:'head',label:'Type of variance'},
+    {id:'variance_type',label:'Where is the variance? Tick all that apply',type:'multi',req:1,full:1,opts:VTYPES},
+    {id:'police_contact',label:'Police officer name or number',type:'text',req:1,showIf:{id:'variance_type',has:['Hold-up','Burglary']}},
+    {id:'crime_ref',label:'Crime reference',type:'text',req:1,showIf:{id:'variance_type',has:['Hold-up','Burglary']}},
+
+    {id:'h_who',type:'head',label:'Who was involved'},
+    {id:'shift_runner',label:'Shift runner on the day',type:'text',req:1},
+    {id:'tills',label:'Till(s) involved',type:'text',hint:'For example Till 2, Drive-thru 1'},
+    {id:'employee',label:'Team member responsible for the till or float',type:'text',req:1,showIf:{id:'variance_type',has:CASHIER}},
+    {id:'payroll_no',label:'Their payroll number',type:'text',req:1,showIf:{id:'variance_type',has:CASHIER}},
+
+    {id:'h_count',type:'head',label:'Counts',sub:'Two people must be present at every count.'},
     {id:'recounted',label:'Has the cash been recounted by a second person?',type:'yn',req:1},
     {id:'recount_variance',label:'Variance after recount (£)',type:'money',hint:'Use a minus for short, for example -12.50. Enter 0 if it now balances.'},
-    {id:'counted_by',label:'Cashier who counted',type:'text',req:1,hint:'Two people must be present at every count.'},
+    {id:'counted_by',label:'Cashier who counted',type:'text',req:1},
     {id:'witnessed_by',label:'Manager in charge who witnessed',type:'text',req:1},
-    {id:'cause',label:'Main cause',type:'select',req:1,opts:['Counting error at cash-up','Wrong change given','Till float set incorrectly','Banking or deposit keyed incorrectly','Refund, void or overring not processed','Paid out not recorded','Cash-up incomplete or keyed late','Offsets against another day','Unexplained','Other']},
-    {id:'tills',label:'Till(s) involved',type:'text',hint:'For example Till 2, Drive-thru 1'},
     {id:'zread',label:'Z read checked against the cash-up?',type:'yn',req:1},
     {id:'cctv',label:'CCTV reviewed?',type:'yn'},
+    {id:'float_lines',label:'Till float counts',type:'lines',full:1,req:1,start:1,max:6,sum:'variance',matchAmount:false,totalLabel:'Float variance',addLabel:'Add float',showIf:{id:'variance_type',has:['Cashier float']},hint:'One line for every float, including the ones that balance. Write the float name on each count slip.',
+      cols:[{id:'float',label:'Float',type:'text',req:1,w:.9},{id:'expected',label:'Expected £',type:'money',req:1,w:1},{id:'counted',label:'Counted £',type:'money',req:1,w:1},{id:'variance',label:'Variance £',type:'money',diff:['counted','expected'],w:1},{id:'by',label:'Counted by',type:'text',req:1,w:1.3}]},
+    {id:'safe_count',label:'Which safe count?',type:'select',req:1,opts:['Morning','Changeover','Night'],showIf:{id:'variance_type',has:['Safe']}},
+    {id:'safe_expected',label:'Safe amount expected in RMF (£)',type:'money',req:1,showIf:{id:'variance_type',has:['Safe']}},
+    {id:'safe_counted',label:'Safe amount counted (£)',type:'money',req:1,showIf:{id:'variance_type',has:['Safe']}},
+    {id:'safe_variance',label:'Safe variance (£)',type:'calc',diff:['safe_counted','safe_expected'],showIf:{id:'variance_type',has:['Safe']},hint:'Worked out for you: counted less expected.'},
+
+    {id:'h_cashier',type:'head',label:'Cashier checks',showIf:{id:'variance_type',has:CASHIER}},
+    {id:'cashier_checks',label:'Answered by the team member',type:'checks',full:1,req:1,opts:YNA,showIf:{id:'variance_type',has:CASHIER},items:[
+      {id:'own_float',label:'Did you count your own float?'},
+      {id:'change',label:'Did you verify all change you were given?'},
+      {id:'voids',label:'Have all voids been completed?'},
+      {id:'dropbox',label:'Did you check inside and behind the drop box?'},
+      {id:'drawer',label:'Did you check behind the till drawer?'},
+      {id:'locked',label:'Were you signed off and the drawer locked when you went on break?'}]},
+    {id:'accounted',label:'Accounted for in the cash-up',type:'multi',full:1,opts:['Chicken cheques','Luncheon vouchers','Paid outs'],showIf:{id:'variance_type',has:CASHIER},hint:'Tick each one that was checked and included.'},
+
+    {id:'h_rec',type:'head',label:'Records and system'},
+    {id:'records',label:'Paperwork for this trading day',type:'checks',full:1,req:1,opts:YN,items:[
+      {id:'daily',label:'Daily cash report completed and filed?'},
+      {id:'weekly',label:'Weekly cash report up to date?'},
+      {id:'voids',label:'Void and refund slips kept and signed?'},
+      {id:'archive',label:'All of it archived in the cash folder?'}]},
+    {id:'unrecorded_move',label:'Was change or cash moved between the safe and tills without an RMF entry?',type:'yn',req:1},
+    {id:'unrecorded_amount',label:'How much was moved? (£)',type:'money',req:1,showIf:{id:'unrecorded_move',eq:'Yes'}},
+    {id:'system_fault',label:'Did a till or system fault contribute?',type:'yn',req:1,hint:'For example a float that could not be closed on the till.'},
+    {id:'incident_ref',label:'Fujitsu incident number',type:'text',req:1,showIf:{id:'system_fault',eq:'Yes'},hint:'Raise the incident on the day, not later.'},
+    {id:'incident_date',label:'Date the incident was raised',type:'date',req:1,showIf:{id:'system_fault',eq:'Yes'}},
+
+    {id:'h_fix',type:'head',label:'Cause and putting it right'},
+    {id:'cause',label:'Main cause',type:'select',req:1,full:1,opts:['Counting error at cash-up','Wrong change given','Till float set incorrectly','Float not closed on the till','Change moved without a transfer entry','Banking or deposit keyed incorrectly','Refund, void or overring not processed','Paid out not recorded','Cash-up incomplete or keyed late','Till or system fault','Offsets against another day','Theft or robbery','Unexplained','Other']},
+    {id:'recon_lines',label:'What explains the variance?',type:'lines',full:1,start:1,max:6,sum:'amount',matchAmount:false,residual:1,totalLabel:'Explained',addLabel:'Add item',hint:'One line for each amount found or corrected. Use a plus for money found and a minus for money missing. Leave empty if nothing explains it.',
+      cols:[{id:'item',label:'What',type:'select',req:1,opts:['Counting error corrected on recount','Safe surplus','Safe shortage','Float surplus','Float shortage','Corrective banking','Counterbalance on another day','Paid out not recorded','Other'],w:1.7},{id:'ref',label:'Reference or note',type:'text',w:1.5},{id:'amount',label:'Amount £',type:'money',req:1,w:.9}]},
+    {id:'bank_correct',label:'Has a corrective banking been made?',type:'yn',req:1},
+    {id:'bank_amount',label:'Corrective banking amount (£)',type:'money',req:1,showIf:{id:'bank_correct',eq:'Yes'}},
+    {id:'bank_giro',label:'Giro or bag number',type:'text',req:1,showIf:{id:'bank_correct',eq:'Yes'}},
+    {id:'bank_date',label:'Date banked',type:'date',req:1,showIf:{id:'bank_correct',eq:'Yes'}},
     {id:'correctable',label:'Can this be corrected?',type:'yn',req:1},
     {id:'counterbalance',label:'Should we expect a counterbalance that brings this to zero?',type:'yn',req:1},
     {id:'counterbalance_date',label:'Which trading day will it balance against?',type:'date',req:1,showIf:{id:'counterbalance',eq:'Yes'}},
     {id:'counterbalance_amount',label:'Expected counterbalance (£)',type:'money',req:1,showIf:{id:'counterbalance',eq:'Yes'},hint:'Opposite sign to the amount flagged, for example -437.25.'}
   ]},
   safe:{name:'Safe / float',q:[
+    {id:'safe_count',label:'Which safe count?',type:'select',req:1,opts:['Morning','Changeover','Night']},
+    {id:'cause',label:'Reason for the change',type:'select',req:1,opts:['Loomis change order received','Transfer to banking','Float moved to or from tills','Change moved without a transfer entry','Counting or keying error','Unexplained','Other']},
+    {id:'safe_expected',label:'Safe amount expected in RMF (£)',type:'money',req:1},
     {id:'counted_value',label:'Safe value counted now (£)',type:'money',req:1},
-    {id:'cause',label:'Reason for the change',type:'select',req:1,opts:['Loomis change order received','Transfer to banking','Float moved to or from tills','Counting or keying error','Unexplained','Other']},
+    {id:'safe_variance',label:'Safe variance (£)',type:'calc',diff:['counted_value','safe_expected'],hint:'Worked out for you: counted less expected.'},
+    {id:'unrecorded_move',label:'Was change or cash moved without an RMF entry?',type:'yn',req:1},
     {id:'witness_1',label:'Witness 1 (counted)',type:'text',req:1,hint:'Two witnesses are needed for every safe count.'},
     {id:'witness_2',label:'Witness 2 (checked)',type:'text',req:1},
     {id:'ref',label:'Loomis change order or transfer note reference',type:'text'},
     {id:'ref_amount',label:'Amount on that order or note (£)',type:'money'},
+    {id:'float_lines',label:'Till float counts',type:'lines',full:1,start:1,max:6,sum:'variance',matchAmount:false,totalLabel:'Float variance',addLabel:'Add float',hint:'Fill in if any float was checked. Write the float name on each count slip.',
+      cols:[{id:'float',label:'Float',type:'text',req:1,w:.9},{id:'expected',label:'Expected £',type:'money',req:1,w:1},{id:'counted',label:'Counted £',type:'money',req:1,w:1},{id:'variance',label:'Variance £',type:'money',diff:['counted','expected'],w:1},{id:'by',label:'Counted by',type:'text',req:1,w:1.3}]},
     {id:'bankings_affected',label:'Does this affect any bankings or Loomis collections?',type:'yn',req:1},
     {id:'banking_lines',label:'Bankings affected',type:'lines',full:1,req:1,start:1,max:7,sum:'amount',matchAmount:false,addLabel:'Add banking',showIf:{id:'bankings_affected',eq:'Yes'},hint:'One line per banking, up to 7.',
       cols:[{id:'date',label:'Banking date',type:'date',req:1,w:1.1},{id:'slip',label:'Slip or bag number',type:'text',req:1,w:1.3},{id:'amount',label:'Amount £',type:'money',req:1,w:1}]}
@@ -215,6 +284,21 @@ var TYPES = {
     {id:'paidout_lines',label:'Every paid out on the day',type:'lines',full:1,req:1,start:1,max:10,sum:'gross',addLabel:'Add paid out',hint:'Exactly what was bought, from whom, by whom, and who authorised it. Gross is worked out from net plus VAT.',
       cols:[{id:'item',label:'What was purchased',type:'text',req:1,w:1.8},{id:'supplier',label:'Supplier',type:'text',req:1,w:1.2},{id:'net',label:'Net £',type:'money',req:1,w:.8},{id:'vat',label:'VAT £',type:'money',req:1,w:.8},{id:'gross',label:'Gross £',type:'money',calc:['net','vat'],w:.8},{id:'by',label:'Purchased by',type:'text',req:1,w:1.1},{id:'auth',label:'Authorised by',type:'text',req:1,w:1.1}]},
     {id:'receipts',label:'VAT receipt attached to the daily paperwork?',type:'yn',req:1}
+  ]},
+  acclose:{name:'Area Coach close-out',ac:1,noCommon:1,q:[
+    {id:'review_date',label:'Date you reviewed this',type:'date',req:1},
+    {id:'in_store',label:'Reviewed in the store with the team?',type:'yn',req:1},
+    {id:'agree',label:"Do you agree with the store's explanation?",type:'yn',req:1},
+    {id:'paperwork_ok',label:'Was the cash paperwork complete and filed?',type:'yn',req:1},
+    {id:'evidence',label:'Evidence you checked',type:'multi',req:1,full:1,opts:['Cash-up paperwork','Z reads','Void and refund slips','Safe and float counts','Banking slips','RMF reports','CCTV']},
+    {id:'findings',label:'Your findings',type:'area',req:1,full:1,max:500,hint:'Facts only. Maximum 500 characters. Do not include HR detail.'},
+    {id:'residual',label:'Amount still unexplained after your review (£)',type:'money',req:1,hint:'Enter 0 if it is fully explained. Use a minus for short.'},
+    {id:'accounts_action',label:'What should Accounts do?',type:'select',req:1,opts:['No adjustment needed','Counterbalance expected','Corrective banking made','Write-off requested','Hold: still under investigation']},
+    {id:'coaching',label:'Coaching given?',type:'yn',req:1},
+    {id:'coached',label:'Who was coached, and on what?',type:'text',req:1,showIf:{id:'coaching',eq:'Yes'}},
+    {id:'hr_referral',label:'Referred to the HR process?',type:'yn',req:1,hint:'Yes or No only. Names and details go to HR directly, not on this form.'},
+    {id:'next_check',label:'Date of your next check at this store',type:'date',req:1},
+    {id:'close',label:'Can this case be closed?',type:'yn',req:1,full:1}
   ]}
 };
 var COMMON = [
@@ -291,6 +375,7 @@ function renderManual(){
 
 /* ---------- render questions ---------- */
 function field(q){
+  if(q.type==='head'){var h=el('div',{cls:'sech',id:'f_'+q.id,text:q.label});if(q.sub){h.appendChild(el('small',{text:q.sub}));}return h;}
   var wrap=el('div',{cls:'f'+(q.full?' full':''),id:'f_'+q.id});
   var lab=el('label',{cls:'q',for:q.id,text:q.label+' '});
   if(q.req){lab.appendChild(el('span',{cls:'req',text:'*','aria-hidden':'true'}));}
@@ -311,6 +396,30 @@ function field(q){
       r.addEventListener('change',function(){Array.prototype.forEach.call(input.children,function(c){c.classList.toggle('on',c.firstChild.checked);});});
       input.appendChild(l);
     });
+  }else if(q.type==='multi'){
+    lab.removeAttribute('for');
+    input=el('div',{cls:'chips',id:q.id,role:'group','aria-label':q.label});
+    q.opts.forEach(function(v){
+      var c=el('input',{type:'checkbox',name:q.id,value:v});
+      var l=el('label',null,[c,document.createTextNode(v)]);
+      c.addEventListener('change',function(){l.classList.toggle('on',c.checked);});
+      input.appendChild(l);
+    });
+  }else if(q.type==='checks'){
+    lab.removeAttribute('for');
+    input=el('div',{cls:'chk',id:q.id});
+    q.items.forEach(function(it){
+      var seg=el('div',{cls:'seg',role:'radiogroup','aria-label':it.label});
+      q.opts.forEach(function(v){
+        var r=el('input',{type:'radio',name:q.id+'__'+it.id,value:v});
+        var l=el('label',null,[r,document.createTextNode(v)]);
+        r.addEventListener('change',function(){Array.prototype.forEach.call(seg.children,function(c){c.classList.toggle('on',c.firstChild.checked);});});
+        seg.appendChild(l);
+      });
+      input.appendChild(el('div',{cls:'r'},[el('span',{text:it.label}),seg]));
+    });
+  }else if(q.type==='calc'){
+    input=el('input',{type:'text',id:q.id,name:q.id,readonly:'readonly',tabindex:'-1',cls:'calc',placeholder:'-'});
   }else if(q.type==='lines'){
     lab.removeAttribute('for');
     input=linesBlock(q);
@@ -338,7 +447,12 @@ function linesBlock(q){
     add.hidden=rows.children.length>=q.max;
     if(q.sum){
       var s=0;Array.prototype.forEach.call(rows.querySelectorAll('[data-col="'+q.sum+'"]'),function(i){var v=parseFloat(i.value);if(!isNaN(v))s+=v;});
-      tot.textContent='Total '+money(s);
+      tot.textContent=(q.totalLabel||'Total')+' '+money(s);
+      if(q.residual&&typeof CASE.amount==='number'){
+        var filled=box._rows?box._rows().some(function(o){return o.amount!=='';}):false;
+        box._residual=filled?Math.round((CASE.amount+s)*100)/100:null;
+        if(filled){tot.appendChild(el('small',{cls:box._residual===0?'ok':'diff',text:box._residual===0?'Fully explained':'Flagged '+money(CASE.amount)+', still unexplained '+money(box._residual)}));}
+      }
       if(typeof CASE.amount==='number'&&q.matchAmount!==false){
         var d=Math.round((s-Math.abs(CASE.amount))*100)/100;
         tot.appendChild(el('small',{cls:d===0?'ok':'diff',text:d===0?'Matches the daily return':'Daily return '+money(Math.abs(CASE.amount))+', difference '+money(d)}));
@@ -355,7 +469,7 @@ function linesBlock(q){
       else if(c.type==='money'){i=el('input',{type:'number',step:'0.01',inputmode:'decimal','data-col':c.id,'aria-label':c.label,placeholder:'0.00'});}
       else{i=el('input',{type:c.type==='time'?'time':(c.type==='date'?'date':'text'),'data-col':c.id,'aria-label':c.label,maxlength:'60'});}
       if(pre&&pre[c.id]!==undefined&&pre[c.id]!==''){i.value=String(pre[c.id]);if(c.lock&&pre._locked){i.readOnly=true;i.tabIndex=-1;}}
-      if(c.calc){i.readOnly=true;i.tabIndex=-1;}
+      if(c.calc||c.diff){i.readOnly=true;i.tabIndex=-1;}
       r.appendChild(el('label',{cls:'c'},[el('span',{text:c.label+(c.req?' *':'')}),i]));
     });
     var x=el('button',{type:'button',cls:'x',title:'Remove this line','aria-label':'Remove this line',text:'×'});
@@ -363,10 +477,10 @@ function linesBlock(q){
     x.addEventListener('click',function(){if(rows.children.length>1){rows.removeChild(r);}else{Array.prototype.forEach.call(r.querySelectorAll('input,select'),function(i){if(!i.readOnly)i.value='';});}renumber();saveDraft();});
     r.appendChild(x);
     r.addEventListener('input',function(){
-      q.cols.forEach(function(c){if(c.calc){var s=0,any=false;c.calc.forEach(function(k){var v=parseFloat(r.querySelector('[data-col="'+k+'"]').value);if(!isNaN(v)){s+=v;any=true;}});r.querySelector('[data-col="'+c.id+'"]').value=any?(Math.round(s*100)/100).toFixed(2):'';}});
+      q.cols.forEach(function(c){if(c.diff){var x1=parseFloat(r.querySelector('[data-col="'+c.diff[0]+'"]').value),x2=parseFloat(r.querySelector('[data-col="'+c.diff[1]+'"]').value);r.querySelector('[data-col="'+c.id+'"]').value=(isNaN(x1)||isNaN(x2))?'':(Math.round((x1-x2)*100)/100).toFixed(2);}if(c.calc){var s=0,any=false;c.calc.forEach(function(k){var v=parseFloat(r.querySelector('[data-col="'+k+'"]').value);if(!isNaN(v)){s+=v;any=true;}});r.querySelector('[data-col="'+c.id+'"]').value=any?(Math.round(s*100)/100).toFixed(2):'';}});
       renumber();
     });
-    rows.appendChild(r);renumber();
+    rows.appendChild(r);r.dispatchEvent(new Event('input'));
   }
   add.addEventListener('click',function(){addRow();saveDraft();var last=rows.lastChild.querySelector('input:not([readonly]),select');if(last)last.focus();});
   box._q=q;box._addRow=addRow;box._clear=function(){rows.textContent='';};
@@ -385,29 +499,52 @@ function lineProblem(q){
 var ACTIVE=[];
 function renderQuestions(){
   var host=$('questions');host.textContent='';
-  ACTIVE=TYPES[CASE.type].q.concat(COMMON);
+  ACTIVE=TYPES[CASE.type].q.concat(TYPES[CASE.type].noCommon?[]:COMMON);
+  applyRole();
   ACTIVE.forEach(function(q){host.appendChild(field(q));});
   ACTIVE.forEach(function(q){
     if(q.showIf){
       var srcQ=ACTIVE.filter(function(s){return s.id===q.showIf.id;})[0];
-      var sync=function(){$('f_'+q.id).hidden=(val(srcQ)!==q.showIf.eq);};
+      var sync=function(){var v=val(srcQ),on=q.showIf.has?q.showIf.has.some(function(o){return picked(srcQ).indexOf(o)>=0;}):(v===q.showIf.eq);$('f_'+q.id).hidden=!on;};
       $('f_'+q.showIf.id).addEventListener('change',sync);sync();
     }
   });
-  restoreDraft();
+  restoreDraft();recalc();
+}
+function applyRole(){
+  var ac=!!TYPES[CASE.type].ac;
+  $('invTitle').textContent=ac?'Your review':'Your investigation';
+  $('declDesc').textContent=ac?'Completed by the Area Coach.':'Completed by the RGM or the manager in charge.';
+  $('confirmText').textContent=ac?'I confirm I have reviewed this case and the information above is accurate.':'I confirm the information above is accurate and that I have checked the cash, paperwork and till reads myself.';
+  $('btnSubmit').textContent=ac?'Submit close-out':'Submit to Area Coach and Accounts';
+}
+function recalc(){
+  ACTIVE.forEach(function(q){if(q.type==='calc'&&$(q.id)){var a=parseFloat($(q.diff[0]).value),b=parseFloat($(q.diff[1]).value);$(q.id).value=(isNaN(a)||isNaN(b))?'':(Math.round((a-b)*100)/100).toFixed(2);}});
 }
 function renderDecl(){var d=$('decl');DECL.forEach(function(q){d.appendChild(field(q));});}
 
+function picked(q){return Array.prototype.map.call(document.querySelectorAll('input[name="'+q.id+'"]:checked'),function(c){return c.value;});}
 function val(q){
+  if(q.type==='head'){return '';}
   if(q.type==='lines'){return lineRows(q);}
+  if(q.type==='multi'){return picked(q).join(', ');}
+  if(q.type==='checks'){
+    var parts=[],all=true;
+    q.items.forEach(function(it){var c=document.querySelector('input[name="'+q.id+'__'+it.id+'"]:checked');if(c){parts.push(it.id+'='+c.value);}else{all=false;}});
+    return (q.req&&!all)?'':parts.join('; ');
+  }
   if(q.type==='yn'){var c=document.querySelector('input[name="'+q.id+'"]:checked');return c?c.value:'';}
   var n=$(q.id);return n?String(n.value).trim():'';
 }
 function visible(q){var w=$('f_'+q.id);return w&&!w.hidden;}
 
 /* ---------- draft autosave (per case, this browser only) ---------- */
-function draftKey(){return 'kzfin:'+(CASE.caseId||'manual');}
-function saveDraft(){try{var o={};ACTIVE.concat(DECL).forEach(function(q){o[q.id]=val(q);});localStorage.setItem(draftKey(),JSON.stringify(o));}catch(e){}}
+function draftKey(){return 'kzfin3:'+(CASE.caseId||'manual')+':'+CASE.type;}
+function rawVal(q){
+  if(q.type==='checks'){var o=[];q.items.forEach(function(it){var c=document.querySelector('input[name="'+q.id+'__'+it.id+'"]:checked');if(c)o.push(it.id+'='+c.value);});return o.join('; ');}
+  return val(q);
+}
+function saveDraft(){try{var o={};ACTIVE.concat(DECL).forEach(function(q){if(q.type!=='head'&&q.type!=='calc')o[q.id]=rawVal(q);});localStorage.setItem(draftKey(),JSON.stringify(o));}catch(e){}}
 function restoreDraft(){
   try{
     var o=JSON.parse(localStorage.getItem(draftKey())||'{}');
@@ -417,8 +554,10 @@ function restoreDraft(){
         if(!o[q.id].length||(CASE.lines&&CASE.lines[q.id]))return;
         var box=$(q.id);box._clear();o[q.id].forEach(function(r){box._addRow(r);});return;
       }
-      if(q.type==='yn'){var r=document.querySelector('input[name="'+q.id+'"][value="'+o[q.id]+'"]');if(r){r.checked=true;r.dispatchEvent(new Event('change'));}}
-      else if($(q.id)){$(q.id).value=o[q.id];$(q.id).dispatchEvent(new Event('change'));}
+      if(q.type==='multi'){o[q.id].split(', ').forEach(function(v){Array.prototype.forEach.call(document.querySelectorAll('input[name="'+q.id+'"]'),function(c){if(c.value===v){c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));}});});return;}
+      if(q.type==='checks'){o[q.id].split('; ').forEach(function(kv){var i=kv.indexOf('=');var c=document.querySelector('input[name="'+q.id+'__'+kv.slice(0,i)+'"][value="'+kv.slice(i+1)+'"]');if(c){c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}));}});return;}
+      if(q.type==='yn'){var r=document.querySelector('input[name="'+q.id+'"][value="'+o[q.id]+'"]');if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));}}
+      else if($(q.id)){$(q.id).value=o[q.id];$(q.id).dispatchEvent(new Event('change',{bubbles:true}));}
     });
   }catch(e){}
 }
@@ -446,7 +585,7 @@ function collect(){
     CASE.caseId='KZ-'+CASE.tradingDate.replace(/-/g,'')+'-'+CASE.store.replace(/[^A-Za-z]/g,'').slice(0,3).toUpperCase()+'-'+CASE.type.toUpperCase()+'-M';
   }
   var answers={};
-  ACTIVE.forEach(function(q){if(visible(q)){var v=val(q);if(q.type==='lines'){if(v.length)answers[q.id]=v;}else if(v!==''){answers[q.id]=v;}}});
+  ACTIVE.forEach(function(q){if(q.type!=='head'&&visible(q)){var v=val(q);if(q.type==='lines'){if(v.length){answers[q.id]=v;if(q.residual&&$(q.id)._residual!==null&&$(q.id)._residual!==undefined){answers.unexplained=$(q.id)._residual.toFixed(2);}}}else if(v!==''){answers[q.id]=v;}}});
   return {
     caseId:CASE.caseId,store:CASE.store,tradingDate:CASE.tradingDate,check:CASE.type,flagged:CASE.headline,
     answers:answers,completedBy:val(DECL[0]),role:val(DECL[1]),submitted:nowStamp(),confirmed:true
@@ -454,7 +593,7 @@ function collect(){
 }
 function subject(r){return '[KZ-FIN] '+r.caseId+' | KFC '+r.store+' | '+TYPES[r.check].name+' | RESPONSE';}
 function bodyText(r){
-  var L=['KZ-FIN RESPONSE','Case: '+r.caseId,'Store: KFC '+r.store,'Trading date: '+r.tradingDate,'Check: '+r.check,'Flagged: '+r.flagged,'--- Answers ---'];
+  var L=['KZ-FIN RESPONSE','Case: '+r.caseId,'Store: KFC '+r.store,'Trading date: '+r.tradingDate,'Check: '+r.check,'Flagged: '+r.flagged,'Form: 3','--- Answers ---'];
   Object.keys(r.answers).forEach(function(k){
     var v=r.answers[k];
     if(Array.isArray(v)){
@@ -531,12 +670,12 @@ function viaEmail(r,body){
 /* ---------- wire up ---------- */
 renderCase();renderDecl();renderQuestions();
 $('frm').addEventListener('submit',submit);
-$('frm').addEventListener('input',function(e){var w=e.target.closest&&e.target.closest('.f');if(w)w.classList.remove('bad');saveDraft();});
+$('frm').addEventListener('input',function(e){var w=e.target.closest&&e.target.closest('.f');if(w)w.classList.remove('bad');recalc();saveDraft();});
 $('frm').addEventListener('change',saveDraft);
 $('btnPrint').addEventListener('click',function(){window.print();});
 $('btnCopy').addEventListener('click',function(){copyText('Subject: '+subject(LAST.r)+'\n\n'+LAST.body).then(function(ok){$('btnCopy').textContent=ok?'Copied':'Select the text above and copy';setTimeout(function(){$('btnCopy').textContent='Copy response';},2500);});});
 $('btnAgain').addEventListener('click',function(){if(LAST.link)location.href=LAST.link;});
-window.__kz={collect:collect,bodyText:bodyText,subject:subject,mailto:mailto,validate:validate,CASE:CASE};
+window.__kz={version:3,collect:collect,bodyText:bodyText,subject:subject,mailto:mailto,validate:validate,CASE:CASE};
 })();
 </script>
 </body>
